@@ -14,11 +14,41 @@ Sistema de detección de secretos hardcodeados en código fuente, con hook de Gi
 
 | Criterio | Puntos | Implementación |
 |---|---|---|
-| Repositorio Git | — | `.git/` real con 2 commits y el hook instalado |
+| Repositorio Git | — | Repo público en GitHub + `.git/` versionado en el ZIP |
 | Fichero código de ejemplo | — | `examples/example_app.py` (= FicheroT2.docx) + `config_with_keys.py` + `clean_module.py` |
 | **Proceso de escáner** | **6** | `secret_scanner.py` — 19 patrones + entropía Shannon + filtro de placeholders |
-| **Git hook** | **2** | `hooks/pre-commit` instalado en `.git/hooks/pre-commit` |
+| **Git hook** | **2** | Defensa en 3 capas: `pre-commit` + `pre-push` + GitHub Actions |
 | **Marcar falso positivo** | **2** | CLI `allowlist add/list/remove` + inline markers (`# IGNORE`, `# noqa: secrets`) |
+
+## Defensa en profundidad — 3 capas para "evitar la subida al servidor"
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Capa 1: pre-commit (local)                                  │
+│   Cuándo: en cada 'git commit'                              │
+│   Bloquea ANTES de que el secreto entre al historial local  │
+│   Más temprano = más seguro                                 │
+└─────────────────────────────────────────────────────────────┘
+                            │
+                            ▼   (si se hace 'git commit --no-verify')
+┌─────────────────────────────────────────────────────────────┐
+│ Capa 2: pre-push (local)                                    │
+│   Cuándo: en cada 'git push'                                │
+│   Última verificación local antes de subir al server remoto │
+│   Cubre el bypass de pre-commit con --no-verify             │
+└─────────────────────────────────────────────────────────────┘
+                            │
+                            ▼   (si el colaborador no instala los hooks)
+┌─────────────────────────────────────────────────────────────┐
+│ Capa 3: GitHub Actions (server)                             │
+│   Cuándo: en cada push y cada PR                            │
+│   El propio servidor ejecuta el scanner — no se puede saltar│
+│   Bloqueo del merge si detecta secretos                     │
+│   Workflow: .github/workflows/secret-scan.yml               │
+└─────────────────────────────────────────────────────────────┘
+```
+
+Esta arquitectura cumple literal y figuradamente el requisito *"evitar la subida de ficheros al servidor"*: pre-commit/pre-push impiden que el secreto salga de la máquina; GitHub Actions impide que se merge al `main` aunque alguien sin hooks haga push directo.
 
 ---
 

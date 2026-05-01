@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Pre-push hook — defensa en profundidad.
+#
+# Última verificación local antes de SUBIR los commits al servidor remoto.
+# Cubre el caso de que alguien haya hecho 'git commit --no-verify' saltándose
+# el pre-commit, o que el repo se haya manipulado offline.
+#
+# El servidor también ejecutará el scanner via GitHub Actions, formando
+# una defensa de 3 capas: pre-commit -> pre-push -> CI.
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+SCANNER="$REPO_ROOT/secret_scanner.py"
+
+[ ! -f "$SCANNER" ] && exit 0
+
+if command -v python3 >/dev/null 2>&1; then
+    PY=python3
+elif command -v python >/dev/null 2>&1; then
+    PY=python
+else
+    echo "[pre-push] WARN: Python no instalado, saltando análisis"
+    exit 0
+fi
+
+cd "$REPO_ROOT"
+echo "[pre-push] Verificación final antes de subir al servidor remoto..."
+
+if "$PY" "$SCANNER" scan; then
+    echo "[pre-push] OK — ningún secreto detectado, push autorizado"
+    exit 0
+else
+    echo ""
+    echo "[pre-push] BLOQUEADO: secretos detectados en el repositorio."
+    echo "[pre-push] El push al servidor remoto se ha cancelado."
+    echo "[pre-push] Esto puede ocurrir si algún commit anterior usó --no-verify."
+    exit 1
+fi
