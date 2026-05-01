@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Pre-commit hook que bloquea el commit si se detectan secretos en los
+# ficheros staged. Llama a secret_scanner.py --staged.
+#
+# Instalación:
+#   bash install_hook.sh
+# o manualmente:
+#   cp hooks/pre-commit .git/hooks/pre-commit
+#   chmod +x .git/hooks/pre-commit
+#
+# Para saltarse el hook puntualmente (NO recomendado):
+#   git commit --no-verify
+
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+SCANNER="$REPO_ROOT/secret_scanner.py"
+
+if [ ! -f "$SCANNER" ]; then
+    echo "[pre-commit] WARN: secret_scanner.py no encontrado, saltando análisis"
+    exit 0
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+    PY=python3
+elif command -v python >/dev/null 2>&1; then
+    PY=python
+else
+    echo "[pre-commit] WARN: Python no instalado, saltando análisis"
+    exit 0
+fi
+
+cd "$REPO_ROOT"
+echo "[pre-commit] Buscando secretos en ficheros staged..."
+if "$PY" "$SCANNER" scan --staged; then
+    echo "[pre-commit] OK"
+    exit 0
+else
+    echo ""
+    echo "[pre-commit] BLOQUEADO: se han detectado secretos en los ficheros staged."
+    echo "[pre-commit] Si son falsos positivos, márcalos:"
+    echo "    python secret_scanner.py allowlist add <fichero>:<linea> --reason \"...\""
+    echo "[pre-commit] o usa el marker '# noqa: secrets' al final de la línea afectada."
+    exit 1
+fi
