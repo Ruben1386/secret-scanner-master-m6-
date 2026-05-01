@@ -5,6 +5,10 @@
 # Cubre el caso de que alguien haya hecho 'git commit --no-verify' saltándose
 # el pre-commit, o que el repo se haya manipulado offline.
 #
+# Solo escanea ficheros tracked por git (los untracked no se suben al server,
+# por lo que no son relevantes para este hook). Esto difiere del pre-commit
+# que escanea solo lo staged en el commit en curso.
+#
 # El servidor también ejecutará el scanner via GitHub Actions, formando
 # una defensa de 3 capas: pre-commit -> pre-push -> CI.
 set -e
@@ -24,14 +28,22 @@ else
 fi
 
 cd "$REPO_ROOT"
-echo "[pre-push] Verificación final antes de subir al servidor remoto..."
 
-if "$PY" "$SCANNER" scan; then
+TRACKED_FILES=$(git ls-files)
+if [ -z "$TRACKED_FILES" ]; then
+    echo "[pre-push] No hay ficheros tracked, push autorizado"
+    exit 0
+fi
+
+echo "[pre-push] Verificación final antes de subir al servidor remoto..."
+echo "[pre-push] (escaneando solo ficheros tracked por git)"
+
+if echo "$TRACKED_FILES" | xargs -d'\n' "$PY" "$SCANNER" scan; then
     echo "[pre-push] OK — ningún secreto detectado, push autorizado"
     exit 0
 else
     echo ""
-    echo "[pre-push] BLOQUEADO: secretos detectados en el repositorio."
+    echo "[pre-push] BLOQUEADO: secretos detectados en ficheros tracked."
     echo "[pre-push] El push al servidor remoto se ha cancelado."
     echo "[pre-push] Esto puede ocurrir si algún commit anterior usó --no-verify."
     exit 1
