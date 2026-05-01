@@ -6,6 +6,8 @@ Sistema de detección de secretos hardcodeados en código fuente, con hook de Gi
 **Módulo:** 6 — SecDevOps / Hardening / IR con ML
 **Alumno:** Rubén Jiménez Ormad
 
+**Repositorio público:** https://github.com/Ruben1386/secret-scanner-master-m6-
+
 ---
 
 ## Cobertura del enunciado
